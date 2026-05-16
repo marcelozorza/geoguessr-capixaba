@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoGuessr Capixaba</title>
+    <!-- Carregando Tailwind CSS para o visual clean e responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte Inter para um visual moderno -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        es: {
+                            blue: '#009ee3', // Azul da bandeira do ES
+                            pink: '#f37dbf', // Rosa da bandeira do ES
+                            light: '#f8fafc',
+                            dark: '#1e293b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f1f5f9;
+            /* Suaviza a rolagem para o vídeo */
+            scroll-behavior: smooth; 
+        }
+        
+        /* Centraliza o conteúdo como se fosse uma tela de celular no desktop */
+        .mobile-container {
+            max-width: 480px;
+            margin: 0 auto;
+            background-color: white;
+            min-height: 100vh;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+        
+        .option-btn:active {
+            transform: scale(0.98);
+        }
+
+        .option-btn.disabled {
+            pointer-events: none;
+            opacity: 0.9;
+        }
+
+        /* Animação para revelar a resposta */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-feedback {
+            animation: fadeInDown 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-es-dark">
+
+    <div class="mobile-container pb-24">
+        
+        <!-- Header Fixo -->
+        <header class="sticky top-0 z-50 bg-white border-b-4 border-es-pink shadow-sm">
+            <div class="flex items-center justify-between p-4 bg-es-blue text-white">
+                <h1 class="text-xl font-extrabold tracking-tight">📍 GeoGuessr Capixaba</h1>
+                <div class="font-bold bg-white text-es-blue px-3 py-1 rounded-full text-sm shadow">
+                    <span id="score-display">0</span>/20
+                </div>
+            </div>
+            <!-- Barra de progresso -->
+            <div class="w-full bg-gray-200 h-1.5">
+                <div id="progress-bar" class="bg-es-pink h-1.5 transition-all duration-500" style="width: 0%"></div>
+            </div>
+        </header>
+
+        <!-- Container onde as questões serão injetadas -->
+        <main id="game-feed" class="p-4 flex flex-col gap-8">
+            <!-- As questões aparecerão aqui -->
+        </main>
+
+        <div id="end-screen" class="hidden p-6 text-center mt-8 mb-12">
+            <h2 class="text-3xl font-extrabold text-es-blue mb-2">Fim de Jogo!</h2>
+            <p class="text-gray-600 mb-6">Você completou o tour pelo Espírito Santo.</p>
+            
+            <div class="bg-gradient-to-br from-es-blue to-es-pink p-1 rounded-2xl mb-6 shadow-lg">
+                <div class="bg-white rounded-xl p-6">
+                    <p class="text-sm font-bold text-gray-500 uppercase tracking-wider mb-1">Pontuação Final</p>
+                    <p class="text-5xl font-extrabold text-es-dark"><span id="final-score">0</span><span class="text-2xl text-gray-400">/20</span></p>
+                    <p id="final-message" class="mt-4 font-semibold text-es-pink text-lg"></p>
+                </div>
+            </div>
+
+            <button onclick="location.reload()" class="w-full bg-es-blue text-white font-bold py-4 rounded-xl shadow-md hover:bg-blue-600 transition-colors">
+                Jogar Novamente
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // DADOS DO JOGO - EDITE AQUI!
+        // ==========================================
+        const questoes = [
+            {
+                id: 1,
+                imagem: "foto01.png",
+                opcoes: ["Vitória", "Serra", "Vila Velha", "Cariacica"],
+                respostaCorreta: 0 
+            },
+            {
+                id: 2,
+                imagem: "foto02.png",
+                opcoes: ["Aracruz", "Ibiraçu", "João Neiva", "Fundão"],
+                respostaCorreta: 1 
+            },
+            {
+                id: 3,
+                imagem: "foto03.png",
+                opcoes: ["Venda Nova do Imigrante", "Conceição do Castelo", "Cachoeiro de Itapemirim", "Castelo"],
+                respostaCorreta: 3 
+            },
+            {
+                id: 4,
+                imagem: "foto04.png",
+                opcoes: ["Itapemirim", "Marataízes", "Piúma", "Anchieta"],
+                respostaCorreta: 1 
+            },
+            {
+                id: 5,
+                imagem: "foto05.png",
+                opcoes: ["Cachoeiro de Itapemirim", "Muqui", "Jerônimo Monteiro", "Alegre"],
+                respostaCorreta: 0 
+            },
+            {
+                id: 6,
+                imagem: "foto06.png",
+                opcoes: ["Marechal Floriano", "Santa Teresa", "Domingos Martins", "Vargem Alta"],
+                respostaCorreta: 2 
+            },
+            {
+                id: 7,
+                imagem: "foto07.png",
+                opcoes: ["Afonso Cláudio", "Venda Nova do Imigrante", "Castelo", "Domingos Martins"],
+                respostaCorreta: 1 
+            },
+            {
+                id: 8,
+                imagem: "foto08.png",
+                opcoes: ["Guarapari", "Anchieta", "Vila Velha", "Linhares"],
+                respostaCorreta: 0 
+            },
+            {
+                id: 9,
+                imagem: "foto09.png",
+                opcoes: ["Iconha", "Rio Novo do Sul", "Alfredo Chaves", "Vargem Alta"],
+                respostaCorreta: 3 
+            },
+            {
+                id: 10,
+                imagem: "foto10.png",
+                opcoes: ["Baixo Guandu", "Marilândia", "Colatina", "Pancas"],
+                respostaCorreta: 2 
+            },
+            {
+                id: 11,
+                imagem: "foto11.png",
+                opcoes: ["Baixo Guandu", "Pancas", "Marilândia", "São Domingos do Norte"],
+                respostaCorreta: 0
+            },
+            {
+                id: 12,
+                imagem: "foto12.png",
+                opcoes: ["Linhares", "Sooretama", "Jaguaré", "São Mateus"],
+                respostaCorreta: 1
+            },
+            {
+                id: 13,
+                imagem: "foto13.png",
+                opcoes: ["Piúma", "Anchieta", "Iconha", "Rio Novo do Sul"],
+                respostaCorreta: 2
+            },
+            {
+                id: 14,
+                imagem: "foto14.png",
+                opcoes: ["São Mateus", "Aracruz", "Colatina", "Linhares"],
+                respostaCorreta: 3
+            },
+            {
+                id: 15,
+                imagem: "foto15.png",
+                opcoes: ["Ecoporanga", "Barra de São Francisco", "Água Doce do Norte", "Nova Venécia"],
+                respostaCorreta: 0
+            },
+            {
+                id: 16,
+                imagem: "foto16.png",
+                opcoes: ["Nova Venécia", "São Gabriel da Palha", "Vila Valério", "Águia Branca"],
+                respostaCorreta: 1
+            },
+            {
+                id: 17,
+                imagem: "foto17.png",
+                opcoes: ["Itarana", "Santa Teresa", "Itaguaçu", "Laranja da Terra"],
+                respostaCorreta: 2
+            },
+            {
+                id: 18,
+                imagem: "foto18.png",
+                opcoes: ["Domingos Martins", "Santa Leopoldina", "Afonso Cláudio", "Santa Maria de Jetibá"],
+                respostaCorreta: 3
+            },
+            {
+                id: 19,
+                imagem: "foto19.png",
+                opcoes: ["Laranja da Terra", "Itarana", "Baixo Guandu", "Afonso Cláudio"],
+                respostaCorreta: 0
+            },
+            {
+                id: 20,
+                imagem: "foto20.png",
+                opcoes: ["Mimoso do Sul", "Muqui", "Atílio Vivácqua", "Jerônimo Monteiro"],
+                respostaCorreta: 1
+            }
+        ];
+
+        let score = 0;
+        let questoesRespondidas = 0;
+        const totalQuestoes = questoes.length;
+
+        // Renderiza todas as questões na tela inicial
+        function inicializarJogo() {
+            const feed = document.getElementById('game-feed');
+            
+            questoes.forEach((q, index) => {
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl shadow-md overflow-hidden border border-gray-100";
+                card.id = `card-${index}`;
+                
+                // Estrutura do Card
+                let html = `
+                    <div class="relative">
+                        <span class="absolute top-3 left-3 bg-es-pink text-white text-xs font-bold px-2 py-1 rounded-md shadow">
+                            #${index + 1}
+                        </span>
+                        <img src="${q.imagem}" alt="Lugar ${index + 1}" class="w-full h-80 object-cover bg-gray-100">
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-lg text-center mb-4">Onde fica este lugar?</h3>
+                        <div class="flex flex-col gap-3" id="options-${index}">
+                `;
+
+                // Botões de opções
+                q.opcoes.forEach((opcao, opIndex) => {
+                    html += `
+                        <button 
+                            onclick="verificarResposta(${index}, ${opIndex})" 
+                            id="btn-${index}-${opIndex}"
+                            class="option-btn w-full p-4 text-left border-2 border-gray-200 rounded-xl font-semibold text-gray-700 hover:border-es-blue hover:bg-blue-50 focus:outline-none">
+                            <span class="inline-block w-6 h-6 text-center rounded-full bg-gray-100 mr-2 text-sm leading-6 border border-gray-200">${['A', 'B', 'C', 'D'][opIndex]}</span>
+                            ${opcao}
+                        </button>
+                    `;
+                });
+
+                html += `
+                        </div>
+                        <!-- Área de Feedback (escondida inicialmente) -->
+                        <div id="feedback-${index}" class="hidden mt-4 p-4 rounded-xl text-center font-bold text-lg">
+                        </div>
+                    </div>
+                `;
+                
+                card.innerHTML = html;
+                feed.appendChild(card);
+            });
+        }
+
+        function verificarResposta(questaoIndex, opcaoSelecionada) {
+            const questao = questoes[questaoIndex];
+            const estaCorreto = opcaoSelecionada === questao.respostaCorreta;
+            
+            // Bloqueia todos os botões desta questão para não responder duas vezes
+            const optionsContainer = document.getElementById(`options-${questaoIndex}`);
+            const buttons = optionsContainer.getElementsByTagName('button');
+            
+            for(let i = 0; i < buttons.length; i++) {
+                buttons[i].classList.add('disabled');
+                
+                // Pinta o botão correto de verde independentemente do que o usuário clicou
+                if(i === questao.respostaCorreta) {
+                    buttons[i].classList.remove('border-gray-200', 'text-gray-700', 'hover:border-es-blue');
+                    buttons[i].classList.add('bg-green-100', 'border-green-500', 'text-green-800');
+                    buttons[i].querySelector('span').classList.add('bg-green-500', 'text-white', 'border-green-500');
+                }
+                // Se errou, pinta o selecionado de vermelho
+                else if (i === opcaoSelecionada && !estaCorreto) {
+                    buttons[i].classList.remove('border-gray-200', 'text-gray-700', 'hover:border-es-blue');
+                    buttons[i].classList.add('bg-red-50', 'border-red-400', 'text-red-700');
+                    buttons[i].querySelector('span').classList.add('bg-red-400', 'text-white', 'border-red-400');
+                }
+                // Opções não selecionadas ficam fracas
+                else {
+                    buttons[i].style.opacity = '0.5';
+                }
+            }
+
+            // Exibe a mensagem de feedback
+            const feedbackDiv = document.getElementById(`feedback-${questaoIndex}`);
+            feedbackDiv.classList.remove('hidden');
+            feedbackDiv.classList.add('animate-feedback');
+            
+            if(estaCorreto) {
+                feedbackDiv.classList.add('bg-green-100', 'text-green-700');
+                feedbackDiv.innerHTML = "🎉 Acertou, Casão!!!";
+                score++;
+                document.getElementById('score-display').innerText = score;
+            } else {
+                feedbackDiv.classList.add('bg-red-100', 'text-red-700');
+                feedbackDiv.innerHTML = `❌ Errou!<br><span class="text-sm font-medium">A resposta correta é ${questao.opcoes[questao.respostaCorreta]}</span>`;
+            }
+
+            // Atualiza progresso
+            questoesRespondidas++;
+            const progress = (questoesRespondidas / totalQuestoes) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+
+            // Rola suavemente para a próxima questão (se houver) após um breve delay
+            setTimeout(() => {
+                if (questoesRespondidas < totalQuestoes) {
+                    // Encontra a próxima questão não respondida (simplesmente a próxima div no fluxo)
+                    const nextCard = document.getElementById(`card-${questaoIndex + 1}`);
+                    if(nextCard) {
+                        const yOffset = -70; // Espaço do header
+                        const y = nextCard.getBoundingClientRect().top + window.pageYOffset + yOffset;
+                        window.scrollTo({top: y, behavior: 'smooth'});
+                    }
+                } else {
+                    // Fim de jogo
+                    finalizarJogo();
+                }
+            }, 1200); // 1.2 segundos para a pessoa ler o feedback e gravar no vídeo
+        }
+
+        function finalizarJogo() {
+            const endScreen = document.getElementById('end-screen');
+            endScreen.classList.remove('hidden');
+            document.getElementById('final-score').innerText = score;
+            
+            const finalMessage = document.getElementById('final-message');
+            if(score === 20) {
+                finalMessage.innerText = "🏆 Capixaba da Gema Absoluto!";
+            } else if (score >= 14) {
+                finalMessage.innerText = "👏 Mandou muito bem!";
+            } else if (score >= 8) {
+                finalMessage.innerText = "👍 Conhece um pouco, mas precisa viajar mais pelo ES!";
+            } else {
+                finalMessage.innerText = "😅 Precisa passear mais pelo estado!";
+            }
+
+            // Rola para o fim
+            setTimeout(() => {
+                window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'});
+            }, 500);
+        }
+
+        // Inicia o jogo quando a página carrega
+        window.onload = inicializarJogo;
+    </script>
+</body>
+</html>
